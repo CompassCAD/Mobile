@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { defaultDocumentProperties } from '../../editor/engine/DocumentProperties'
-import { Line, Shape, BoundBox } from '../../editor/engine/Component'
+import { Line, Shape, BoundBox, Point } from '../../editor/engine/Component'
 
 mock.module('../../editor/platform/FrameWordmark', () => ({ drawFrameWordmark() {} }))
 mock.module('react-native', () => ({ PixelRatio: { get: () => 1 } }))
@@ -11,6 +11,9 @@ mock.module('../../editor/platform/FontAssets', () => ({
   AnsiCJK: async () => readFileSync('editor/engine/fontobene/ansifont.bene', 'utf8')
 }))
 const { GraphicsRenderer } = await import('../../editor/engine/Engine')
+const { TouchInput } = await import('../../editor/input/TouchInput')
+const { PointerInput } = await import('../../editor/input/PointerInput')
+const { MouseHandler } = await import('../../editor/engine/Input')
 
 const document = { ...defaultDocumentProperties(), canvas: 'paper', paper: 'custom',
   widthMm: 200, heightMm: 400, scaleDenominator: 200, name: 'Floor plan', measurementUnit: 'ft', measurementPrecision: 4 }
@@ -195,4 +198,71 @@ test('phone selection stays single-object while wide selection can expand a grou
   r.desktopSelection = true
   r.selectComponent(0)
   expect(r.getSelection()).toEqual([0, 1])
+})
+
+function wideCanvas() {
+  const renderer = new GraphicsRenderer(null, 1200, 800)
+  renderer.openDocument(JSON.stringify({ ...drawing, components: [], document: defaultDocumentProperties() }))
+  renderer.mouse = new MouseHandler()
+  renderer.displayRef = { style: { cursor: '' } } as NonNullable<typeof renderer.displayRef>
+  renderer.desktopSelection = true
+  return renderer
+}
+
+test('a two-finger zoom does not place geometry and the next tap still draws', () => {
+  const renderer = wideCanvas()
+  renderer.setMode(renderer.modes.AddPoint)
+  const input = new TouchInput(renderer)
+  const raf = globalThis.requestAnimationFrame
+  const cancelRaf = globalThis.cancelAnimationFrame
+  globalThis.requestAnimationFrame = () => 1
+  globalThis.cancelAnimationFrame = () => {}
+  try {
+    input.start([{ x: 500, y: 400 }])
+    input.start([{ x: 500, y: 400 }, { x: 700, y: 400 }])
+    input.move([{ x: 400, y: 420 }, { x: 800, y: 420 }])
+    input.end({ x: 800, y: 420 }, 1)
+    input.end({ x: 400, y: 420 }, 0)
+    expect(renderer.targetZoom).toBeGreaterThan(1)
+    expect(renderer.logicDisplay!.components).toHaveLength(0)
+    input.start([{ x: 620, y: 460 }])
+    input.end({ x: 620, y: 460 }, 0)
+    expect(renderer.logicDisplay!.components).toHaveLength(1)
+  } finally {
+    input.dispose()
+    globalThis.requestAnimationFrame = raf
+    globalThis.cancelAnimationFrame = cancelRaf
+  }
+})
+
+test('cancelled touch and mouse pan leave the drawing tool available', () => {
+  const renderer = wideCanvas()
+  renderer.setMode(renderer.modes.AddPoint)
+  const touch = new TouchInput(renderer)
+  const mouse = new PointerInput(renderer)
+  const point = { x: 630, y: 440 }
+  touch.start([point])
+  touch.cancel()
+  touch.end(point, 0)
+  expect(renderer.logicDisplay!.components).toHaveLength(0)
+  mouse.down({ ...point, button: 1 })
+  expect(renderer.camMoving).toBe(true)
+  mouse.cancel()
+  expect(renderer.camMoving).toBe(false)
+  expect(renderer.mode).toBe(renderer.modes.AddPoint)
+  mouse.down({ ...point, button: 0 })
+  mouse.up({ ...point, button: 0 })
+  expect(renderer.logicDisplay!.components).toHaveLength(1)
+})
+
+test('wide touch selection commits the final drag position even without a move event', () => {
+  const renderer = wideCanvas()
+  const point = new Point(20, 30)
+  renderer.logicDisplay!.addComponent(point)
+  renderer.saveState()
+  const touch = new TouchInput(renderer)
+  touch.start([{ x: 620, y: 430 }])
+  touch.end({ x: 650, y: 450 }, 0)
+  expect([point.x, point.y]).toEqual([50, 50])
+  expect(renderer.undoStack).toHaveLength(3)
 })

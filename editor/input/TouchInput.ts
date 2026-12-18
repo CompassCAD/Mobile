@@ -16,6 +16,8 @@ export interface TouchPoint { x: number; y: number }
  */
 export class TouchInput {
   private pinching = false
+  private blocked = false
+  private startMode: number | null = null
   private pinchDist = 0
   private mid: TouchPoint = { x: 0, y: 0 }
   // gesture deltas are coalesced and applied once per frame
@@ -60,8 +62,8 @@ export class TouchInput {
     const r = this.r
     // abort whatever the first finger had started so it can't commit by accident
     if (r.camMoving) { r.camMoving = false; r.markDirty('pinch cancelled pan') }
-    else if (r.desktopSelection && r.mode === r.modes.Select) r.cancelEditing()
-    else if (r.mode === r.modes.Select) r.performAction(evt(touches[0].x, touches[0].y), r.mouseAction.Up)
+    else if (this.startMode === r.modes.Select && r.desktopSelection && r.mode === r.modes.Select) r.cancelEditing()
+    else if (this.startMode === r.modes.Select && r.mode === r.modes.Select) r.performAction(evt(touches[0].x, touches[0].y), r.mouseAction.Up)
     this.pinching = true
     this.pinchDist = Math.hypot(touches[1].x - touches[0].x, touches[1].y - touches[0].y)
     this.mid = { x: (touches[0].x + touches[1].x) / 2, y: (touches[0].y + touches[1].y) / 2 }
@@ -70,9 +72,10 @@ export class TouchInput {
 
   start(touches: TouchPoint[]) {
     const r = this.r
-    if (!r.mouse || touches.length === 0) return
+    if (!r.mouse || !touches.length || this.blocked) return
     if (touches.length >= 2) { if (!this.pinching) this.beginPinch(touches); return }
-    this.pinching = false
+    if (this.pinching || this.startMode !== null) return
+    this.startMode = r.mode
     this.setCursor(touches[0])
     // hover-style update first so Select/Delete/Move see the node under the finger
     r.performAction(evt(touches[0].x, touches[0].y), r.mouseAction.Move)
@@ -83,21 +86,23 @@ export class TouchInput {
 
   move(touches: TouchPoint[]) {
     const r = this.r
-    if (!r.mouse || touches.length === 0) return
+    if (!r.mouse || !touches.length || this.blocked) return
     if (touches.length >= 2) {
       // React Native only reports the first finger via onResponderGrant: the second one arrives here
       if (!this.pinching) { this.beginPinch(touches); return }
       const d = Math.hypot(touches[1].x - touches[0].x, touches[1].y - touches[0].y)
       const mid = { x: (touches[0].x + touches[1].x) / 2, y: (touches[0].y + touches[1].y) / 2 }
-      if (this.pinchDist > 1 && d > 1) this.pendingZoom *= d / this.pinchDist
-      this.pendingPan.x += mid.x - this.mid.x
-      this.pendingPan.y += mid.y - this.mid.y
+      if (this.pinchDist > 1 && d > 1) {
+        this.pendingZoom *= d / this.pinchDist
+        this.pendingPan.x += mid.x - this.mid.x
+        this.pendingPan.y += mid.y - this.mid.y
+      }
       this.pinchDist = d
       this.mid = mid
       this.schedule()
       return
     }
-    if (this.pinching || !touches.length) return // one finger lifted mid-pinch: ignore until every finger is up
+    if (this.pinching || this.startMode !== r.mode) return // one finger lifted mid-pinch: ignore until every finger is up
     this.setCursor(touches[0])
     if (!r.didCursorActuallyMove(evt(touches[0].x, touches[0].y))) return
     r.performAction(evt(touches[0].x, touches[0].y), r.mouseAction.Move)
@@ -106,26 +111,50 @@ export class TouchInput {
   end(point: TouchPoint | null, remaining: number) {
     const r = this.r
     if (!r.mouse) return
+    if (this.blocked) {
+      this.blocked = remaining > 0
+      return
+    }
     if (this.pinching) {
-      if (remaining === 0) { this.flushGesture(); this.pinching = false }
+      if (remaining > 0) this.pinchDist = 0
+      if (remaining === 0) {
+        this.flushGesture()
+        this.pinching = false
+        this.startMode = null
+      }
       return
     }
-    if (!point) {
-      if (r.desktopSelection && r.mode === r.modes.Select) r.cancelEditing()
-      r.camMoving = false
-      r.markDirty('touch cancelled')
+    if (remaining > 0 || this.startMode === null) return
+    if (!point || this.startMode !== r.mode) {
+      this.cancel()
       return
     }
+    this.startMode = null
+    const moved = point.x !== r.mouse.cursorXGlobal || point.y !== r.mouse.cursorYGlobal
     this.setCursor(point)
     const e = evt(point.x, point.y)
     if (r.mode === r.modes.Navigate || r.mode === r.modes.Select) {
+      if (r.desktopSelection && r.mode === r.modes.Select && moved) r.performAction(e, r.mouseAction.Move)
       r.performAction(e, r.mouseAction.Up)
       return
     }
-    // draw / move / delete tools commit on tap release
+    // Draw, move and delete tools commit on tap release.
     r.performAction(e, r.mouseAction.Move)
     r.performAction(e, r.mouseAction.Down)
     r.performAction(e, r.mouseAction.Up)
+  }
+
+  cancel(remaining = 0) {
+    const r = this.r
+    if (this.startMode !== null && !this.pinching && r.mode === r.modes.Select && r.desktopSelection) r.cancelEditing()
+    if (this.startMode === r.modes.Navigate) r.camMoving = false
+    this.dispose()
+    this.startMode = null
+    this.pinching = false
+    this.blocked = remaining > 0
+    this.pendingZoom = 1
+    this.pendingPan = { x: 0, y: 0 }
+    r.markDirty('touch cancelled')
   }
 
   dispose() {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { CanvasSurfaceProps } from './CanvasSurface'
 import type { Context2DLike, RenderBackend } from '@/editor/render/Context2DLike'
 
@@ -44,6 +44,23 @@ function browserBackend(canvas: HTMLCanvasElement): RenderBackend {
 
 export default function CanvasSurface({ boot, pointer, touch, wide, onContextMenu }: CanvasSurfaceProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const fingers = useRef(new Map<number, { x: number; y: number }>())
+  const mouse = useRef<{ id: number; button: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const active = fingers.current
+    function cancel() {
+      if (active.size || mouse.current !== null) touch.current?.cancel()
+      active.clear()
+      mouse.current = null
+      pointer.current?.cancel()
+    }
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('blur', cancel)
+      cancel()
+    }
+  }, [pointer, touch, wide])
   useLayoutEffect(() => {
     const node = canvas.current!
     boot(browserBackend(node), async draw => { draw(); return node.toDataURL('image/jpeg', 0.8) })
@@ -67,47 +84,67 @@ export default function CanvasSurface({ boot, pointer, touch, wide, onContextMen
     return { x: x - rect.left, y: y - rect.top }
   }
 
-  function mouse(event: ReactPointerEvent<HTMLCanvasElement>, action: 'down' | 'move' | 'up') {
-    if (event.pointerType === 'touch') return
-    if (action === 'down') {
-      if (event.button === 2 || event.button > 2) return
-      event.preventDefault()
-      event.currentTarget.focus()
-      event.currentTarget.setPointerCapture(event.pointerId)
-    }
-    const point = local(event.currentTarget, event.clientX, event.clientY)
-    if (wide) {
-      pointer.current?.[action]({ ...point, button: event.button, shiftKey: event.shiftKey })
-      const input = pointer.current
-      const cursor = input?.cursor
-      if (cursor) event.currentTarget.style.cursor = cursor
-    }
-    else if (action === 'down') touch.current?.start([point])
-    else if (action === 'move' && event.buttons === 1) touch.current?.move([point])
-    else if (action === 'up') touch.current?.end(point, 0)
-  }
+  function handlePointer(event: ReactPointerEvent<HTMLCanvasElement>, phase: 'down' | 'move' | 'up' | 'cancel') {
+    const node = event.currentTarget
+    const id = event.pointerId
+    const point = local(node, event.clientX, event.clientY)
+    const active = fingers.current
 
-  function fingers(event: ReactTouchEvent<HTMLCanvasElement>) {
-    return Array.from(event.touches, finger => local(event.currentTarget, finger.clientX, finger.clientY))
+    if (event.pointerType === 'touch') {
+      if (phase === 'down') {
+        if (mouse.current !== null) return
+        node.setPointerCapture(id)
+        active.set(id, point)
+        touch.current?.start([...active.values()])
+      } else if (active.has(id)) {
+        if (phase === 'move') {
+          active.set(id, point)
+          touch.current?.move([...active.values()])
+        } else {
+          active.delete(id)
+          if (phase === 'cancel') touch.current?.cancel(active.size)
+          else touch.current?.end(point, active.size)
+        }
+      }
+      return
+    }
+    if (active.size) return
+    let button = event.button
+    if (phase === 'down') {
+      if (event.button > 1 || mouse.current !== null) return
+      event.preventDefault()
+      node.focus()
+      node.setPointerCapture(id)
+      mouse.current = { id, button }
+    } else if (phase === 'up' || phase === 'cancel') {
+      if (mouse.current?.id !== id) return
+      button = mouse.current.button
+      mouse.current = null
+    }
+    if (wide) {
+      const input = pointer.current
+      if (phase === 'cancel') input?.cancel()
+      else input?.[phase]({ ...point, button, shiftKey: event.shiftKey })
+      if (input) node.style.cursor = input.cursor
+    } else {
+      if (phase === 'down') touch.current?.start([point])
+      if (phase === 'move' && mouse.current?.id === id) touch.current?.move([point])
+      if (phase === 'up') touch.current?.end(point, 0)
+      if (phase === 'cancel') touch.current?.cancel()
+    }
   }
 
   return <canvas ref={canvas} aria-label="Drawing canvas" tabIndex={0}
     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', touchAction: 'none', outline: 'none' }}
-    onPointerDown={event => mouse(event, 'down')}
-    onPointerMove={event => mouse(event, 'move')}
-    onPointerUp={event => mouse(event, 'up')}
+    onPointerDown={event => handlePointer(event, 'down')}
+    onPointerMove={event => handlePointer(event, 'move')}
+    onPointerUp={event => handlePointer(event, 'up')}
     onPointerLeave={() => pointer.current?.leave()}
-    onPointerCancel={event => { if (event.pointerType !== 'touch') pointer.current?.cancel() }}
-    onTouchStart={event => touch.current?.start(fingers(event))}
-    onTouchMove={event => touch.current?.move(fingers(event))}
-    onTouchEnd={event => {
-      const finger = event.changedTouches[0]
-      touch.current?.end(finger ? local(event.currentTarget, finger.clientX, finger.clientY) : null, event.touches.length)
-    }}
-    onTouchCancel={() => touch.current?.end(null, 0)}
+    onPointerCancel={event => handlePointer(event, 'cancel')}
+    onLostPointerCapture={event => handlePointer(event, 'cancel')}
     onContextMenu={event => {
       event.preventDefault()
-      if (wide) onContextMenu(local(event.currentTarget, event.clientX, event.clientY))
+      if (wide && !fingers.current.size && mouse.current === null) onContextMenu(local(event.currentTarget, event.clientX, event.clientY))
     }}
   />
 }

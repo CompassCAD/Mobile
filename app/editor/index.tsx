@@ -110,8 +110,11 @@ export default function Editor() {
     const r = renderer.current
     const surface = r?.displayRef
     if (!r || !surface) return
-    if (r.desktopSelection && !wide) {
+    if (r.desktopSelection !== wide) {
+      touch.current?.cancel()
       pointer.current?.cancel()
+    }
+    if (r.desktopSelection && !wide) {
       const index = r.getSelection()[0]
       r.setSelection(index === undefined ? [] : [index], false)
       dismissContext()

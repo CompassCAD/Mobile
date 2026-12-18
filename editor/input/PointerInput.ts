@@ -29,8 +29,9 @@ export class PointerInput {
 
   down(point: CanvasPointer) {
     const { renderer: r } = this
-    if (!r.mouse || r.contextMenuOpen || this.button !== undefined) return
-    this.button = point.button ?? 0
+    const button = point.button ?? 0
+    if (!r.mouse || r.contextMenuOpen || this.button !== undefined || (button !== 0 && button !== 1)) return
+    this.button = button
     this.move(point)
     if (this.button === 1) {
       r.camMoving = true
@@ -52,7 +53,7 @@ export class PointerInput {
 
   up(point: CanvasPointer) {
     const { renderer: r } = this
-    if (!r.mouse || this.button === undefined) return
+    if (!r.mouse || this.button === undefined || (point.button !== undefined && point.button !== this.button)) return
     this.move(point)
     if (this.button === 1) {
       r.camMoving = false
@@ -64,7 +65,12 @@ export class PointerInput {
   }
 
   cancel() {
-    if (this.button !== undefined) this.renderer.cancelEditing()
+    if (this.button === 1) this.renderer.camMoving = false
+    else if (this.button === 0) {
+      const r = this.renderer
+      if (r.mode === r.modes.Navigate) r.camMoving = false
+      else if (r.mode === r.modes.Select) r.cancelEditing()
+    }
     this.button = undefined
     this.leave()
   }
