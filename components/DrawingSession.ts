@@ -1,6 +1,6 @@
-import type { GraphicsRenderer } from '../app/editor/engine/Engine'
-import { encodeDocument } from '../app/editor/engine/DocumentProperties'
-import { drawingProperties, readDrawing } from '../app/editor/engine/DrawingDocument'
+import type { GraphicsRenderer } from '../editor/engine/Engine'
+import { encodeDocument } from '../editor/engine/DocumentProperties'
+import { drawingProperties, readDrawing } from '../editor/engine/DrawingDocument'
 
 /** The editor releases its graphics surface when returning to Home. */
 export class DrawingSession {
@@ -25,7 +25,7 @@ export class DrawingSession {
 
   open(name: string, text: string, destination: string | null = null) {
     const { properties, staged } = readDrawing(text)
-    const source = encodeDocument(staged.components, properties, true)
+    const source = encodeDocument(staged.components, properties, true, staged.layers)
     this.identity = Symbol()
     this.name = name
     this.title = properties.name || name.replace(/\.cnext$/i, '') || 'New Design'
@@ -39,7 +39,7 @@ export class DrawingSession {
     if (this.source === null && r.logicDisplay) {
       this.rename(r, this.title)
       this.source = this.saved = r.saveDocument()
-      r.undoStack = [r.logicDisplay.exportJSON()]
+      r.undoStack = [r.logicDisplay.snapshot()]
     }
     const state = this.editorState
     if (!state) return

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
-import { fillPolygon, strokePolyline, arcSegments, Sink } from '../../app/editor/render/tessellate'
-import { BatchPath } from '../../app/editor/render/Context2DLike'
-import { parseColor } from '../../app/editor/render/color'
-import { DerakumaParser } from '../../app/editor/engine/fontobene/Derakuma'
+import { fillPolygon, strokePolyline, arcSegments, Sink } from '../../editor/render/tessellate'
+import { BatchPath } from '../../editor/render/Context2DLike'
+import { parseColor } from '../../editor/render/color'
+import { DerakumaParser } from '../../editor/engine/fontobene/Derakuma'
 import { readFileSync } from 'node:fs'
 
 const collect = () => {
@@ -54,7 +54,7 @@ test('colors', () => {
   expect(parseColor('#00000000')).toBe(0)
 })
 test('Derakuma loads through a resolver (React Native path)', async () => {
-  const text = readFileSync('app/editor/engine/fontobene/ansifont.bene', 'utf8')
+  const text = readFileSync('editor/engine/fontobene/ansifont.bene', 'utf8')
   const fb = new DerakumaParser(async () => text)
   await fb.ready()
   const cmds = fb.getSentenceCommand('Hi')

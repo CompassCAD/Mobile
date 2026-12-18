@@ -1,5 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system'
-import { copyAsync, deleteAsync, readAsStringAsync, EncodingType, writeAsStringAsync } from 'expo-file-system/legacy'
+import { writeAsStringAsync } from 'expo-file-system/legacy'
 import { requireOptionalNativeModule, uuid } from 'expo-modules-core'
 import { Platform } from 'react-native'
 
@@ -13,6 +13,11 @@ function designsDirectory() {
   const dir = new Directory(Paths.document, 'Designs')
   dir.create({ intermediates: true, idempotent: true })
   return dir
+}
+
+export async function readSavedDrawing(uri: string) {
+  const file = new File(uri)
+  return { name: file.name, source: await file.text() }
 }
 
 export async function pickDrawing() {

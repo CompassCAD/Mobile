@@ -1,12 +1,12 @@
-import * as NavigationBar from 'expo-navigation-bar';
 import { SplashScreen, Stack, DarkTheme, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import 'react-native-reanimated';
+import { WIDE_EDITOR_WIDTH } from '@/components/editor/DesktopWorkspace';
 
 import { useFonts } from 'expo-font';
 import { useEffect } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -31,13 +31,13 @@ export default function RootLayout() {
     }
   }, [fontLoaded])
 
-  if (!fontLoaded) {
+  if (!fontLoaded && Platform.OS !== 'web') {
     return null;
   }
   return <RootLayoutNav />
 }
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+  const { width } = useWindowDimensions();
   useEffect(() => {
     if (Platform.OS === 'android') {
       SystemUI.setBackgroundColorAsync('#1d1d1d');
@@ -59,7 +59,7 @@ function RootLayoutNav() {
       <Stack.Screen 
         name="editor" 
         options={{ 
-        presentation: 'modal', 
+        presentation: Platform.OS !== 'web' && width >= WIDE_EDITOR_WIDTH ? 'fullScreenModal' : 'modal',
         title: 'Modal',
         }} 
       />

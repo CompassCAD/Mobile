@@ -1,11 +1,10 @@
-import { File } from 'expo-file-system'
 import { Link, useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native'
 import { Image } from 'expo-image'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { HomeDrawingMenu } from '@/components/HomeDrawingMenu'
-import { recentDesigns, subscribeRecentDesigns, type RecentDesign } from '@/components/DrawingFiles'
+import { readSavedDrawing, recentDesigns, subscribeRecentDesigns, type RecentDesign } from '@/components/DrawingFiles'
 import { drawingSession } from '@/components/DrawingSession'
 import { confirmDrawingReplacement } from '@/components/confirmDrawingReplacement'
 import { ThemedText } from '@/components/themed-text'
@@ -34,8 +33,8 @@ export function DesignLibrary({ recent }: { recent: boolean }) {
     try {
       if (drawingSession.destination !== item.uri) {
         if (!await confirmDrawingReplacement()) return
-        const file = new File(item.uri)
-        drawingSession.open(file.name, await file.text(), item.uri)
+        const file = await readSavedDrawing(item.uri)
+        drawingSession.open(file.name, file.source, item.uri)
       }
       router.push('/editor')
     } catch (error) {

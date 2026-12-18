@@ -1,9 +1,9 @@
 import { GLView } from 'expo-gl'
 import { useRef, useState } from 'react'
 import { Pressable, PixelRatio, StyleSheet, Text, View } from 'react-native'
-import { GraphicsRenderer } from '../editor/engine/Engine'
-import { RenderSurface } from '../editor/platform/RenderSurface'
-import { GLESBackend } from '../editor/render/GLESBackend'
+import { GraphicsRenderer } from '@/editor/engine/Engine'
+import { RenderSurface } from '@/editor/platform/RenderSurface'
+import { GLESBackend } from '@/editor/render/GLESBackend'
 
 /**
  * Standalone GL probe (no engine, no renderer classes). Open with:

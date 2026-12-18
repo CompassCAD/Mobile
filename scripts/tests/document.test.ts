@@ -1,16 +1,16 @@
 import { expect, mock, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { defaultDocumentProperties } from '../../app/editor/engine/DocumentProperties'
-import { Line, Shape, BoundBox } from '../../app/editor/engine/Component'
+import { defaultDocumentProperties } from '../../editor/engine/DocumentProperties'
+import { Line, Shape, BoundBox } from '../../editor/engine/Component'
 
-mock.module('../../app/editor/platform/FrameWordmark', () => ({ drawFrameWordmark() {} }))
+mock.module('../../editor/platform/FrameWordmark', () => ({ drawFrameWordmark() {} }))
 mock.module('react-native', () => ({ PixelRatio: { get: () => 1 } }))
 mock.module('expo-clipboard', () => ({}))
-mock.module('../../app/editor/platform/FontAssets', () => ({
-  AnsiFont: async () => readFileSync('app/editor/engine/fontobene/ansifont.bene', 'utf8'),
-  AnsiCJK: async () => readFileSync('app/editor/engine/fontobene/ansifont.bene', 'utf8')
+mock.module('../../editor/platform/FontAssets', () => ({
+  AnsiFont: async () => readFileSync('editor/engine/fontobene/ansifont.bene', 'utf8'),
+  AnsiCJK: async () => readFileSync('editor/engine/fontobene/ansifont.bene', 'utf8')
 }))
-const { GraphicsRenderer } = await import('../../app/editor/engine/Engine')
+const { GraphicsRenderer } = await import('../../editor/engine/Engine')
 
 const document = { ...defaultDocumentProperties(), canvas: 'paper', paper: 'custom',
   widthMm: 200, heightMm: 400, scaleDenominator: 200, name: 'Floor plan', measurementUnit: 'ft', measurementPrecision: 4 }
@@ -155,4 +155,44 @@ test('New Design starts an independent drawing after reopening a recent file', a
   expect(session.destination).toBeNull()
   expect(session.identity).not.toBe(previous)
   expect(session.dirty).toBe(false)
+})
+
+test('wide-editor layers preserve assignments, paint order, locks and undo across reopen', () => {
+  const r = new GraphicsRenderer(null, 1200, 800)
+  r.openDocument(JSON.stringify({ ...drawing, components: [geometry[1]] }))
+  expect(r.addDrawingLayer('Ceiling')).toBe(true)
+  const id = r.logicDisplay!.layers!.activeId
+  r.logicDisplay!.addComponent(new Line(2, 3, 5, 7))
+  r.saveState()
+  expect(r.logicDisplay!.components[1].layerId).toBe(id)
+  r.setSelection([0, 1], false)
+  expect(r.updateDrawingLayer(id, { visible: false })).toBe(true)
+  expect(r.getSelection()).toEqual([0])
+  expect(r.logicDisplay!.isVisible(r.logicDisplay!.components[1])).toBe(false)
+  expect(r.logicDisplay!.layers!.activeId).toBe('0')
+  r.undo()
+  expect(r.logicDisplay!.isVisible(r.logicDisplay!.components[1])).toBe(true)
+  r.redo()
+  expect(r.logicDisplay!.isVisible(r.logicDisplay!.components[1])).toBe(false)
+
+  const phone = new GraphicsRenderer(null, 400, 800)
+  phone.openDocument(r.saveDocument())
+  expect(phone.logicDisplay!.getLayer(id)?.visible).toBe(false)
+  expect(phone.logicDisplay!.components[1].layerId).toBe(id)
+  expect(phone.saveDocument()).toBe(r.saveDocument())
+  phone.updateDrawingLayer(id, { visible: true, locked: true })
+  expect(phone.logicDisplay!.canSelect(phone.logicDisplay!.components[1])).toBe(false)
+  phone.reorderDrawingLayer(id, 0)
+  expect(phone.logicDisplay!.componentsInPaintOrder().map(component => component.layerId)).toEqual([id, undefined])
+})
+
+test('phone selection stays single-object while wide selection can expand a group', () => {
+  const r = new GraphicsRenderer(null, 400, 800)
+  const group = { groupId: 'test-group', groupName: 'Details' }
+  r.openDocument(JSON.stringify({ ...drawing, components: [{ ...geometry[0], ...group }, { ...geometry[1], ...group }] }))
+  r.selectComponent(0)
+  expect(r.getSelection()).toEqual([0])
+  r.desktopSelection = true
+  r.selectComponent(0)
+  expect(r.getSelection()).toEqual([0, 1])
 })
