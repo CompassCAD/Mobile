@@ -138,6 +138,7 @@
       "header": "Inspector",
       "properties": {
         "nothingOnSelected": "Select an object to view and edit its properties.",
+        "selectComponent": "Select a component, then your component details should appear here.",
         "geometry": "Geometry",
         "appearance": "Appearance",
         "nothingOnHierarchy": "Nothing on the hierarchy, go place something and your component list will go here.",

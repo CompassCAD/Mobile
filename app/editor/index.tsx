@@ -16,7 +16,8 @@ import { RenderSurface } from '@/editor/platform/RenderSurface'
 import { RenderBackend } from '@/editor/render/Context2DLike'
 import { PointerInput } from '@/editor/input/PointerInput'
 import CanvasSurface from '@/components/editor/CanvasSurface'
-import DesktopWorkspace, { DESKTOP_BAR_HEIGHT, WIDE_EDITOR_WIDTH } from '@/components/editor/DesktopWorkspace'
+import DesktopWorkspace, { DESKTOP_BAR_HEIGHT } from '@/components/editor/DesktopWorkspace'
+import { isTabletLayout } from '@/components/editor/layout'
 import { tools } from '@/components/editor/ToolDefinitions'
 import { pickDrawing, saveDrawingCopy, saveDesign, saveDrawingPreview } from '@/components/DrawingFiles'
 import { confirmDrawingReplacement } from '@/components/confirmDrawingReplacement'
@@ -41,7 +42,8 @@ export default function Editor() {
   const window = useWindowDimensions()
   const [layout, setLayout] = useState<{ width: number; height: number } | null>(null)
   const { width, height } = layout ?? window
-  const wide = (Platform.OS === 'web' ? layout?.width ?? 0 : width) >= WIDE_EDITOR_WIDTH
+  // Tablet/desktop only: phones (even landscape) keep the compact editor and never see advanced options.
+  const wide = Platform.OS === 'web' ? isTabletLayout(layout?.width ?? 0, 0) : isTabletLayout(window.width, window.height)
   const canvasTop = wide ? insets.top + DESKTOP_BAR_HEIGHT : 0
   const viewH = Math.max(1, height - canvasTop)
   const viewport = useRef({ width, height: viewH, wide })

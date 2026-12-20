@@ -33,6 +33,18 @@ export const tools = [
   { icon: AddMeasure, key: 'AddMeasure', locale: 'addMeasure', shortcut: 'b' }
 ] as const
 
+/**
+ * Tool rail of the tablet/desktop-like workspace: exactly these buttons, in this order.
+ * Phones keep using the full `tools` list. Add a key here to expose another tool on tablets
+ * (e.g. 'AddPolygon'); keyboard shortcuts keep working for every tool in `tools` regardless.
+ */
+export const TABLET_TOOL_KEYS = [
+  'Select', 'Navigate', 'Move', 'Delete', 'AddPoint', 'AddLine', 'AddCircle', 'AddArc',
+  'AddRectangle', 'AddPicture', 'AddLabel', 'AddMeasure', 'AddBoundbox'
+] as const
+
+export const tabletTools = TABLET_TOOL_KEYS.map(key => tools.find(tool => tool.key === key)!)
+
 export const componentIcons: Record<number, Icon> = {
   [componentTypes.point]: AddPoint, [componentTypes.line]: AddLine,
   [componentTypes.circle]: AddCircle, [componentTypes.arc]: AddArc,

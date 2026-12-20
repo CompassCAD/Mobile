@@ -2,7 +2,7 @@ import { SplashScreen, Stack, DarkTheme, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import 'react-native-reanimated';
-import { WIDE_EDITOR_WIDTH } from '@/components/editor/DesktopWorkspace';
+import { isTabletLayout } from '@/components/editor/layout';
 
 import { useFonts } from 'expo-font';
 import { useEffect } from 'react';
@@ -37,7 +37,7 @@ export default function RootLayout() {
   return <RootLayoutNav />
 }
 function RootLayoutNav() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   useEffect(() => {
     if (Platform.OS === 'android') {
       SystemUI.setBackgroundColorAsync('#1d1d1d');
@@ -59,7 +59,7 @@ function RootLayoutNav() {
       <Stack.Screen 
         name="editor" 
         options={{ 
-        presentation: Platform.OS !== 'web' && width >= WIDE_EDITOR_WIDTH ? 'fullScreenModal' : 'modal',
+        presentation: Platform.OS !== 'web' && isTabletLayout(width, height) ? 'fullScreenModal' : 'modal',
         title: 'Modal',
         }} 
       />

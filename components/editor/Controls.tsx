@@ -4,7 +4,7 @@ import type { SvgProps } from 'react-native-svg'
 
 export type Icon = ComponentType<SvgProps>
 
-export function IconButton({ icon: Icon, label, action, active, disabled, size = 36, rotate = false }: {
+export function IconButton({ icon: Icon, label, action, active, disabled, size = 36, rotate = false, iconSize = 18, hitSlop }: {
   icon: Icon
   label: string
   action: () => void
@@ -12,20 +12,22 @@ export function IconButton({ icon: Icon, label, action, active, disabled, size =
   disabled?: boolean
   size?: number
   rotate?: boolean
+  iconSize?: number
+  hitSlop?: number
 }) {
   const [hover, setHover] = useState(false)
   return <Pressable ref={Platform.OS === 'web' ? node =>
     (node as unknown as HTMLElement | null)?.setAttribute('title', label) : undefined}
     accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active, disabled }}
-    disabled={disabled} onPress={action} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
+    disabled={disabled} hitSlop={hitSlop} onPress={action} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
     style={({ pressed }) => [styles.icon, { width: size, height: size }, (hover || pressed) && styles.hover,
       active && styles.active, disabled && styles.disabled]}>
-    <Icon width={18} height={18} style={rotate ? { transform: [{ rotate: '180deg' }] } : undefined} />
+    <Icon width={iconSize} height={iconSize} style={rotate ? { transform: [{ rotate: '180deg' }] } : undefined} />
   </Pressable>
 }
 
-export function Caption({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
-  return <Text style={[styles.caption, muted && styles.muted]}>{children}</Text>
+export function Caption({ children, muted = false, center = false }: { children: ReactNode; muted?: boolean; center?: boolean }) {
+  return <Text style={[styles.caption, muted && styles.muted, center && styles.center]}>{children}</Text>
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -87,6 +89,7 @@ export const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
   caption: { fontFamily: 'RadioCanadaBig', color: '#efefef', fontSize: 13, flexShrink: 1 },
   muted: { color: '#a9a9a9' },
+  center: { textAlign: 'center', fontSize: 17, lineHeight: 24, paddingHorizontal: 12 },
   section: { borderTopColor: '#3d3d3d', borderTopWidth: 1, paddingTop: 10, gap: 7 },
   sectionTitle: { fontFamily: 'RadioCanadaBig-Bold', color: '#efefef', fontSize: 13 },
   field: { flex: 1, minWidth: 0, gap: 4 },

@@ -38,7 +38,7 @@ export default function InspectorProperties({ renderer, selection, groupName, ch
   if (!selection.length) {
     return <View style={styles.empty}>
       <EmptyIcon width={56} height={56} />
-      <Caption muted>{t('properties.nothingOnSelected')}</Caption>
+      <Caption muted center>{t('properties.selectComponent')}</Caption>
     </View>
   }
   if (selection.length > 1) {
